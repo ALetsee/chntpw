@@ -5,7 +5,20 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-echo "[*] Buscando el archivo SAM de Windows..."
+if ! command -v chntpw &> /dev/null; then
+  echo "[*] chntpw no está instalado. Instalándolo automáticamente..."
+  apt update &>/dev/null && apt install chntpw -y &>/dev/null
+  
+  # Verificar si se instaló correctamente
+  if ! command -v chntpw &> /dev/null; then
+    echo "[-] Error: No se pudo instalar chntpw. Verifica tu conexión a internet."
+    exit 1
+  else
+    echo "[+] chntpw instalado con éxito."
+  fi
+fi
+
+echo "[*] Buscando el archivo SAM de Windows."
 SAM_PATH=$(find /media /mnt -iname "SAM" -path "*/Windows/System32/config/*" 2>/dev/null | head -n 1)
 
 if [ -z "$SAM_PATH" ]; then
@@ -24,7 +37,7 @@ fi
 
 CONFIG_DIR=$(dirname "$SAM_PATH")
 echo "[+] Archivo SAM detectado en: $SAM_PATH"
-echo "[*] Cargando usuarios y privilegios..."
+echo "[*] Cargando usuarios y privilegios"
 echo ""
 
 mapfile -t DETALLES_USUARIOS < <(chntpw -l "$SAM_PATH" 2>/dev/null | awk -F '|' '/^\|/ {
@@ -41,7 +54,7 @@ if [ ${#DETALLES_USUARIOS[@]} -eq 0 ]; then
   exit 1
 fi
 
-echo "[*] USUARIOS DETECTADOS EN EL SISTEMA:"
+echo "[*] Usuarios detectados en el sistema:"
 for i in "${!DETALLES_USUARIOS[@]}"; do
   IFS="|" read -r UNAME UROL <<< "${DETALLES_USUARIOS[$i]}"
   echo " [$((i+1))] $UNAME ($UROL)"
@@ -94,7 +107,7 @@ while true; do
       exit 0
       ;;
     *)
-      echo "[-] Opción inválida. Intenta de nuevo."
+      echo "[-] Opción inválida."
       ;;
   esac
 done
